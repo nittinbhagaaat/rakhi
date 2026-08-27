@@ -1,5 +1,6 @@
 import fs from 'fs/promises';
 import path from 'path';
+import crypto from 'crypto';
 
 export interface UploadResult {
   url: string;
@@ -51,12 +52,29 @@ class CloudinaryUploadService implements IUploadService {
     }
 
     try {
-      // Cloudinary upload requires uploading via signature or form data API.
-      // We will perform a standard direct API request to Cloudinary endpoint.
+      const timestamp = Math.round(new Date().getTime() / 1000).toString();
+      const folderName = 'rakhi';
+
+      // Signed upload parameters (sorted alphabetically for signature calculation)
+      const params = {
+        folder: folderName,
+        timestamp: timestamp,
+      };
+
+      const sortedKeys = Object.keys(params).sort();
+      const paramString = sortedKeys
+        .map((key) => `${key}=${params[key as keyof typeof params]}`)
+        .join('&');
+
+      const stringToSign = paramString + apiSecret;
+      const signature = crypto.createHash('sha1').update(stringToSign).digest('hex');
+
       const formData = new FormData();
       formData.append('file', file);
-      formData.append('upload_preset', 'ml_default'); // or custom preset
-      formData.append('folder', 'rakhi');
+      formData.append('api_key', apiKey);
+      formData.append('timestamp', timestamp);
+      formData.append('signature', signature);
+      formData.append('folder', folderName);
 
       const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
         method: 'POST',
